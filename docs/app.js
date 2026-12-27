@@ -1,5 +1,5 @@
 'use strict';{
-const VERSION='11';
+const VERSION='12';
 const $=i=>document.getElementById(i),esc=s=>String(s??'').replace(/[&<>"']/g,c=>'&#'+c.charCodeAt(0)+';'),HOME=STATES;
 const JAY='<svg viewBox="0 0 370 186" role="img" aria-label="A Steller\'s jay made of simple shapes"><path d="M0 0A93 93 0 0 1 0 186Z" fill="#cb3126"/><path d="M370 0A93 93 0 0 0 370 186Z" fill="#ecc52e"/><circle cx="185" cy="93" r="92" fill="#1f5fd0"/><path d="M185 93H277A92 92 0 0 1 185 185Z" fill="#6ea6f0"/><path d="M93 93A92 92 0 0 1 277 93H185Z" fill="#0c0c0c"/><path d="M116 32 96 0H186Z" fill="#0c0c0c"/><path d="M272 62 322 88 277 104Z" fill="#0c0c0c"/><path d="M112 93H185V166A73 73 0 0 1 112 93Z" fill="#123f98"/><circle cx="234" cy="60" r="13" fill="#fff"/><circle cx="236" cy="60" r="8" fill="#0c0c0c"/></svg>';
 const HEART='<svg class="ic" viewBox="0 0 24 24" aria-hidden="true"><path d="M12 20C5 15 2.500 11.500 2.500 8.200 2.500 5.400 4.700 3.500 7.200 3.500 9.200 3.500 11 4.600 12 6.500 13 4.600 14.800 3.500 16.800 3.500 19.300 3.500 21.500 5.400 21.500 8.200 21.500 11.500 19 15 12 20Z"/></svg>',CHAT='<svg class="ic" viewBox="0 0 24 24" aria-hidden="true"><path d="M4 5h16v11H11l-5 4v-4H4Z"/></svg>';
@@ -10,7 +10,9 @@ const today=()=>{const d=new Date();return [d.getFullYear(),String(d.getMonth()+
 const day=s=>{const m=/^(\d{4})-(\d\d)-(\d\d)$/.exec(s||'');return m?new Date(+m[1],m[2]-1,+m[3]).toLocaleDateString(undefined,{month:'short',day:'numeric',year:'numeric'}):'No date'};
 const ago=t=>{const m=Math.max(0,(Date.now()-t)/6e4);return m<1?'now':m<60?Math.floor(m)+'m':m<1440?Math.floor(m/60)+'h':m<10080?Math.floor(m/1440)+'d':new Date(t).toLocaleDateString(undefined,{month:'short',day:'numeric'})};
 const key=n=>String(n||'').toLowerCase().replace(/[^\p{L}\p{N}]/gu,''),plural=(n,a,b)=>n+' '+(n===1?a:b);
-const sb=SUPABASE_URL&&supabase.createClient(SUPABASE_URL,SUPABASE_KEY,{auth:{detectSessionInUrl:false}});
+// On bad Wi-Fi a request can hang forever, so reading gives up after 20 seconds and is tried again.
+const quick=(u,o={})=>{const p=String(u.url||u);return !o.signal&&((p.includes('/rest/v1/')&&(o.method||'GET')==='GET')||p.includes('/object/sign/'))?fetch(u,{...o,signal:AbortSignal.timeout(20000)}):fetch(u,o)};
+const sb=SUPABASE_URL&&supabase.createClient(SUPABASE_URL,SUPABASE_KEY,{auth:{detectSessionInUrl:false},global:{fetch:quick}});
 let rows=[],hearts=[],talk=[],people=new Map(),myId=null,owner=false,loaded=false,view='home',person='',place='',shown=30,openId=null,draft=null,job=null,live=null,urls={};
 try{urls=JSON.parse(local.get('urls'))||{}}catch{}
 
@@ -41,7 +43,7 @@ const toRow=r=>({id:r.id,by:r.author,name:r.name,place:r.place,date:r.date,note:
 let loading=null,again=false,timer;
 function load(){if(loading){again=true;return loading}return loading=(async()=>{try{do{again=false;
  const [p,b,h,c]=await Promise.all([all('profiles',['id']),all('birds',['id']),all('hearts',['post','author']),all('comments',['id'])]);
- people=new Map(p.map(x=>[x.id,x]));rows=b.map(toRow);hearts=h;talk=c.map(x=>({id:x.id,post:x.post,by:x.author,text:x.text,at:Date.parse(x.created_at)}));owner=!!people.get(myId)?.is_owner;loaded=true;await sign();draw()}while(again)}finally{loading=null}})()}
+ people=new Map(p.map(x=>[x.id,x]));rows=b.map(toRow);hearts=h;talk=c.map(x=>({id:x.id,post:x.post,by:x.author,text:x.text,at:Date.parse(x.created_at)}));owner=!!people.get(myId)?.is_owner;loaded=true;await sign().catch(()=>{});draw()}while(again)}finally{loading=null}})()}
 const soon=()=>{clearTimeout(timer);timer=setTimeout(()=>load().catch(()=>{}),250)};
 async function sign(){const now=Date.now(),keep={};for(const r of rows)if(r.photo&&urls[r.photo]?.t>now)keep[r.photo]=urls[r.photo];
  const want=[...new Set(rows.map(r=>r.photo).filter(p=>p&&!keep[p]))];
@@ -65,10 +67,12 @@ const setHTML=(el,h)=>{if(el.dataset.h!==h){el.innerHTML=h;el.dataset.h=h}};
 let seenAt={},opened=new Set();
 const lastSeen=()=>seenAt[myId]??(seenAt[myId]=+local.get('seen:'+myId)||0),fresh=()=>rows.filter(r=>r.by!==myId&&r.created>lastSeen()&&!opened.has(r.id)).sort((a,b)=>b.created-a.created);
 function sawFeed(){if(view!=='feed'||place||document.hidden||!loaded||!myId)return;const t=Math.max(lastSeen(),...rows.map(r=>r.created));if(t>lastSeen())local.set('seen:'+myId,seenAt[myId]=t)}
+const drawTop=({got,extra,letter,color})=>{$('me').textContent=letter;$('me').style.background=color;setHTML($('num'),`${+got}<i>/${ALL.length}</i>${extra?`<small style="letter-spacing:0">plus ${plural(+extra,'bonus bird','bonus birds')}</small>`:''}`)};
+// While the birds load, show the numbers from last time instead of a blank screen.
+function lastTime(id){let t=null;try{t=JSON.parse(local.get('top:'+id))}catch{}if(t)drawTop(t);else{setHTML($('num'),`<i>…/${ALL.length}</i>`);$('me').textContent='';$('me').style.background=''}}
 function drawMain(){sawFeed();const news=fresh();
  const sp=species(rows),got=ALL.filter(b=>sp.has(key(b.name))).length,extra=sp.size-got,l=[...rows].sort((a,b)=>b.created-a.created),me=people.get(myId);
- $('me').textContent=(me?.name||'?').trim()[0].toUpperCase();$('me').style.background=pcol(myId);
- setHTML($('num'),`${got}<i>/${ALL.length}</i>${extra?`<small style="letter-spacing:0">plus ${plural(extra,'bonus bird','bonus birds')}</small>`:''}`);
+ const top={got,extra,letter:(me?.name||'?').trim()[0].toUpperCase(),color:pcol(myId)};drawTop(top);local.set('top:'+myId,JSON.stringify(top));
  const f=[],seen=new Set();for(const r of news){const k=sk(r.name);if(!seen.has(k)&&f.length<3){seen.add(k);f.push(r)}}
  $('cta').hidden=!!l.length&&!news.length;$('cta').dataset.act=l.length?'feed':'add';
  setHTML($('cta'),news.length?`<span>${plural(news.length,'new post','new posts')}<small>${esc(nm(news[0].by))} posted ${news[0].name?esc(news[0].name):'a mystery bird'}</small></span>${f.map(r=>`<span class="f" style="background:${tint(r.name)}">${birdIcon(lookOf(r))}</span>`).join('')}`:'<span>Post the first bird<small>It unlocks for everyone</small></span>');
@@ -189,7 +193,7 @@ function gate(mode,msg=''){$('main').hidden=$('birds').hidden=$('map').hidden=$(
   try{const {data,error}=up?await sb.auth.signUp({email,password,options:{data:{name:$('aname').value.trim(),invite:$('code').value.trim()}}}):await sb.auth.signInWithPassword({email,password});
    if(error)return err(/database error/i.test(error.message)?'That invite code is not right.':/already/i.test(error.message)?'That email already has an account. Sign in instead.':/invalid login/i.test(error.message)?'That email and password do not match.':/fetch|network/i.test(error.message)?'No connection. Try again.':error.message);
    if(!data.session)return err('Almost there. Check your email to confirm, then sign in.')}catch{err('No connection. Try again.')}}}
-async function enter(id){myId=id;loaded=false;$('gate').hidden=true;$('nav').hidden=false;view='home';draw();scrollTo({top:0,behavior:'instant'});
+async function enter(id){myId=id;loaded=false;$('cta').hidden=true;lastTime(id);$('gate').hidden=true;$('nav').hidden=false;view='home';draw();scrollTo({top:0,behavior:'instant'});
  try{await load()}catch{note('The birds could not load. Trying again.');setTimeout(()=>{if(myId===id&&!loaded)enter(id)},5000);return}
  if(myId!==id)return;if(!people.has(id)){await sb.auth.signOut({scope:'local'});gate('in','This account is not part of the family. Ask for an invite.');return}
  live?.unsubscribe();live=sb.channel('all');for(const table of ['birds','hearts','comments','profiles'])live.on('postgres_changes',{event:'*',schema:'public',table},soon);live.subscribe();
