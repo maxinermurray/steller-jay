@@ -1,5 +1,5 @@
 'use strict';{
-const VERSION='3';
+const VERSION='4';
 const $=i=>document.getElementById(i),esc=s=>String(s??'').replace(/[&<>"']/g,c=>'&#'+c.charCodeAt(0)+';'),HOME=STATES;
 const JAY='<svg viewBox="0 0 370 186" role="img" aria-label="A Steller\'s jay made of simple shapes"><path d="M0 0A93 93 0 0 1 0 186Z" fill="#cb3126"/><path d="M370 0A93 93 0 0 0 370 186Z" fill="#ecc52e"/><circle cx="185" cy="93" r="92" fill="#1f5fd0"/><path d="M185 93H277A92 92 0 0 1 185 185Z" fill="#6ea6f0"/><path d="M93 93A92 92 0 0 1 277 93H185Z" fill="#0c0c0c"/><path d="M116 32 96 0H186Z" fill="#0c0c0c"/><path d="M272 62 322 88 277 104Z" fill="#0c0c0c"/><path d="M112 93H185V166A73 73 0 0 1 112 93Z" fill="#123f98"/><circle cx="234" cy="60" r="13" fill="#fff"/><circle cx="236" cy="60" r="8" fill="#0c0c0c"/></svg>';
 const HEART='<svg class="ic" viewBox="0 0 24 24" aria-hidden="true"><path d="M12 20C5 15 2.500 11.500 2.500 8.200 2.500 5.400 4.700 3.500 7.200 3.500 9.200 3.500 11 4.600 12 6.500 13 4.600 14.800 3.500 16.800 3.500 19.300 3.500 21.500 5.400 21.500 8.200 21.500 11.500 19 15 12 20Z"/></svg>',CHAT='<svg class="ic" viewBox="0 0 24 24" aria-hidden="true"><path d="M4 5h16v11H11l-5 4v-4H4Z"/></svg>';
@@ -113,7 +113,7 @@ const b64=b=>new Promise((y,n)=>{const r=new FileReader();r.onload=()=>y(r.resul
 const AI={limit:'You have used today’s bird lookups. Type the name yourself, or try again tomorrow.',credit:'The bird identifier needs attention from the app’s owner. You can type the name yourself.'},aiErr=c=>AI[c]||'The bird identifier could not answer just now. Try again, or type the name yourself.';
 let asking=null;const ask=(...a)=>asking=ask1(...a);
 async function ask1(body,wait,done){stop();const me=job={},d=draft,name=$('name').value;$('look').disabled=$('again').disabled=true;$('idbox').textContent=wait;
- try{const {data,error}=await sb.functions.invoke('helper',{body:{...body,place:$('place').value,date:$('date').value||today()}});if(job!==me||draft!==d)return;if(error||!data||data.error)$('idbox').textContent=aiErr(data?.error);else done(data,$('name').value!==name)}
+ try{const {data,error}=await sb.functions.invoke(HELPER,{body:{...body,place:$('place').value,date:$('date').value||today()}});if(job!==me||draft!==d)return;if(error||!data||data.error)$('idbox').textContent=aiErr(data?.error);else done(data,$('name').value!==name)}
  catch{if(job===me)$('idbox').textContent=aiErr()}finally{if(job===me)stop()}}
 function useInfo(x){$('name').value=draft.aiName=canon(x.name)?.name||x.name;draft.info={};for(const k of ['scientific','group','about','spot','eats','season','fun'])if(typeof x[k]==='string')draft.info[k]=x[k].slice(0,700);draft.infoKey=key($('name').value);$('finfo').innerHTML=facts(draft.info);kind()}
 async function identify(){const d=draft;if(!d?.blob)return;d.looked=true;const image=await b64(d.blob);if(draft!==d)return;ask({image},'Looking at the photo. This can take up to a minute…',x=>{
@@ -139,7 +139,7 @@ $('f').onsubmit=async e=>{e.preventDefault();if($('save').disabled)return;const 
  try{if(d.blob&&!d.up){const p=`${myId}/${crypto.randomUUID()}.jpg`,{error}=await sb.storage.from('photos').upload(p,d.blob,{contentType:'image/jpeg',cacheControl:'31536000'});if(error)throw error;d.up=p}
   if(d.up)rec.photo=d.up;const q=d.id?sb.from('birds').update(rec).eq('id',d.id):sb.from('birds').insert(rec),{data,error}=await q.select().single();if(error)throw error;d.saved=true;
   if(old?.photo&&old.photo!==rec.photo)sb.storage.from('photos').remove([old.photo]);local.set('last',rec.place);
-  const before=rows.filter(r=>r.id!==d.id),row=toRow(data),prior=old?[...before,old]:before;rows=[...before,row];if(!d.id)sb.functions.invoke('helper',{body:{action:'notify',post:row.id}}).catch(()=>{});await sign().catch(()=>{});draw();$('form').close();if(!celebrate(prior,rows,row)&&!d.id)go('feed')}
+  const before=rows.filter(r=>r.id!==d.id),row=toRow(data),prior=old?[...before,old]:before;rows=[...before,row];if(!d.id)sb.functions.invoke(HELPER,{body:{action:'notify',post:row.id}}).catch(()=>{});await sign().catch(()=>{});draw();$('form').close();if(!celebrate(prior,rows,row)&&!d.id)go('feed')}
  catch{busy(false);fail('That did not save. Check your connection and try again.')}};
 $('form').addEventListener('close',()=>{stop();const d=draft;draft=null;if(d?.url)URL.revokeObjectURL(d.url);if(d?.up&&!d.saved)sb.storage.from('photos').remove([d.up])});
 function celebrate(a,b,r){const own=l=>l.filter(x=>x.by===myId),ma=own(a),mb=own(b),k=sk(r.name),fresh=k&&!species(a).has(k),mine=k&&!species(ma).has(k),had=won(ma),nb=BADGES.filter(x=>x.now(mb)>=x.goal&&!had.has(x.t));if(!fresh&&!mine&&!nb.length)return false;
@@ -149,12 +149,12 @@ function celebrate(a,b,r){const own=l=>l.filter(x=>x.by===myId),ma=own(a),mb=own
 const canPush='serviceWorker' in navigator&&'PushManager' in window&&'Notification' in window;let pushKey='';
 const sub=async()=>canPush?(await(await navigator.serviceWorker.getRegistration())?.pushManager.getSubscription())||null:null;
 async function pushOn(){if(await Notification.requestPermission()!=='granted')throw{code:'denied'};
- if(!pushKey){const {data}=await sb.functions.invoke('helper',{body:{action:'push_key'}});pushKey=data?.key;if(!pushKey)throw{}}
+ if(!pushKey){const {data}=await sb.functions.invoke(HELPER,{body:{action:'push_key'}});pushKey=data?.key;if(!pushKey)throw{}}
  await navigator.serviceWorker.register('sw.js');const reg=await navigator.serviceWorker.ready,s=(await reg.pushManager.getSubscription())||await reg.pushManager.subscribe({userVisibleOnly:true,applicationServerKey:pushKey}),j=s.toJSON(),{error}=await sb.rpc('save_push',{endpoint:j.endpoint,p256dh:j.keys.p256dh,auth:j.keys.auth});if(error)throw error;local.set('push',myId)}
 async function pushOff(){local.set('push','');const s=await sub();if(s){await sb.rpc('drop_push',{endpoint:s.endpoint});await s.unsubscribe()}}
 async function pushBox(){const el=$('pbox');if(!el)return;const blocked=canPush&&Notification.permission==='denied',on=canPush&&!blocked&&local.get('push')===myId&&!!await sub();
  el.innerHTML=`<h3>Notifications</h3>`+(canPush?`<button type="button" id="ptog" class="sw" role="switch" aria-checked="${on}" ${blocked?'disabled':''}><span>Tell me when someone posts</span><i></i></button><p class="mut" id="pmsg" role="status">${blocked?'Notifications are blocked. On an iPhone, open Settings, then Notifications, then Steller Jay, and allow them.':'This is only for you, on this phone.'}</p>`:`<p>${iphone&&!installed?'To get notifications, add Steller Jay to your Home Screen and open it from there.':'This device cannot show notifications. An iPhone needs iOS 16.4 or later.'}</p>`);
- if(!canPush)return;if(!pushKey)sb.functions.invoke('helper',{body:{action:'push_key'}}).then(({data})=>{pushKey=data?.key||''}).catch(()=>{});
+ if(!canPush)return;if(!pushKey)sb.functions.invoke(HELPER,{body:{action:'push_key'}}).then(({data})=>{pushKey=data?.key||''}).catch(()=>{});
  $('ptog').onclick=async()=>{const b=$('ptog');if(b.dataset.busy)return;b.dataset.busy=1;const want=b.getAttribute('aria-checked')!=='true';b.setAttribute('aria-checked',want);try{await(want?pushOn():pushOff());delete b.dataset.busy}catch(e){await pushBox();if(e?.code!=='denied'&&$('pmsg'))$('pmsg').textContent='That did not work. Try again.'}}}
 const openPost=id=>{if(rows.some(r=>r.id===id)&&!$('form').open)postPage(id)};
 if('serviceWorker' in navigator)navigator.serviceWorker.addEventListener('message',e=>{if(e.data?.post&&myId)load().then(()=>openPost(e.data.post)).catch(()=>{})});

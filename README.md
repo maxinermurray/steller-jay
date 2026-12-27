@@ -4,7 +4,7 @@ A private, family bird-watching app for iPhone. Post birds, unlock a shared coll
 
 - `docs/` is the app itself, served by GitHub Pages. When it changes, raise the number in `docs/version.txt`, `VERSION` in `docs/app.js` and the `?v=` numbers in `docs/index.html` together, so phones pick up the update.
 - `setup/1-database.sql` is run once in Supabase. It creates the tables, the access rules and the invite code.
-- `setup/2-helper-function.ts` is a Supabase Edge Function named `helper`. It identifies birds and sends notifications.
+- `setup/2-helper-function.ts` is a Supabase Edge Function labelled `helper` (its address name is `HELPER` in `docs/config.js`). It identifies birds and sends notifications.
 
 No birds, photos, people or secret keys are stored here.
 
