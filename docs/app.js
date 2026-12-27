@@ -1,5 +1,5 @@
 'use strict';{
-const VERSION='1';
+const VERSION='2';
 const $=i=>document.getElementById(i),esc=s=>String(s??'').replace(/[&<>"']/g,c=>'&#'+c.charCodeAt(0)+';'),HOME=STATES;
 const JAY='<svg viewBox="0 0 370 186" role="img" aria-label="A Steller\'s jay made of simple shapes"><path d="M0 0A93 93 0 0 1 0 186Z" fill="#cb3126"/><path d="M370 0A93 93 0 0 0 370 186Z" fill="#ecc52e"/><circle cx="185" cy="93" r="92" fill="#1f5fd0"/><path d="M185 93H277A92 92 0 0 1 185 185Z" fill="#6ea6f0"/><path d="M93 93A92 92 0 0 1 277 93H185Z" fill="#0c0c0c"/><path d="M116 32 96 0H186Z" fill="#0c0c0c"/><path d="M272 62 322 88 277 104Z" fill="#0c0c0c"/><path d="M112 93H185V166A73 73 0 0 1 112 93Z" fill="#123f98"/><circle cx="234" cy="60" r="13" fill="#fff"/><circle cx="236" cy="60" r="8" fill="#0c0c0c"/></svg>';
 const HEART='<svg class="ic" viewBox="0 0 24 24" aria-hidden="true"><path d="M12 20C5 15 2.500 11.500 2.500 8.200 2.500 5.400 4.700 3.500 7.200 3.500 9.200 3.500 11 4.600 12 6.500 13 4.600 14.800 3.500 16.800 3.500 19.300 3.500 21.500 5.400 21.500 8.200 21.500 11.500 19 15 12 20Z"/></svg>',CHAT='<svg class="ic" viewBox="0 0 24 24" aria-hidden="true"><path d="M4 5h16v11H11l-5 4v-4H4Z"/></svg>';
