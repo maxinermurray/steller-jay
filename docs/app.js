@@ -1,5 +1,5 @@
 'use strict';{
-const VERSION='2';
+const VERSION='3';
 const $=i=>document.getElementById(i),esc=s=>String(s??'').replace(/[&<>"']/g,c=>'&#'+c.charCodeAt(0)+';'),HOME=STATES;
 const JAY='<svg viewBox="0 0 370 186" role="img" aria-label="A Steller\'s jay made of simple shapes"><path d="M0 0A93 93 0 0 1 0 186Z" fill="#cb3126"/><path d="M370 0A93 93 0 0 0 370 186Z" fill="#ecc52e"/><circle cx="185" cy="93" r="92" fill="#1f5fd0"/><path d="M185 93H277A92 92 0 0 1 185 185Z" fill="#6ea6f0"/><path d="M93 93A92 92 0 0 1 277 93H185Z" fill="#0c0c0c"/><path d="M116 32 96 0H186Z" fill="#0c0c0c"/><path d="M272 62 322 88 277 104Z" fill="#0c0c0c"/><path d="M112 93H185V166A73 73 0 0 1 112 93Z" fill="#123f98"/><circle cx="234" cy="60" r="13" fill="#fff"/><circle cx="236" cy="60" r="8" fill="#0c0c0c"/></svg>';
 const HEART='<svg class="ic" viewBox="0 0 24 24" aria-hidden="true"><path d="M12 20C5 15 2.500 11.500 2.500 8.200 2.500 5.400 4.700 3.500 7.200 3.500 9.200 3.500 11 4.600 12 6.500 13 4.600 14.800 3.500 16.800 3.500 19.300 3.500 21.500 5.400 21.500 8.200 21.500 11.500 19 15 12 20Z"/></svg>',CHAT='<svg class="ic" viewBox="0 0 24 24" aria-hidden="true"><path d="M4 5h16v11H11l-5 4v-4H4Z"/></svg>';
@@ -18,7 +18,7 @@ try{urls=JSON.parse(local.get('urls'))||{}}catch{}
 const generic={songbird:'s',owl:'o',hummingbird:'h',woodpecker:'w',raptor:'r',waterbird:'d',gamebird:'q'};
 const ALL=CATALOG.flatMap(g=>g.birds),BY=new Map(ALL.map(b=>[key(b.name),b]));for(const a in ALIASES)BY.set(key(a),BY.get(key(ALIASES[a])));
 const canon=n=>BY.get(key(n)),sk=n=>key(canon(n)?.name||n),icon=n=>birdIcon(canon(n));
-const lookOf=r=>canon(r.name)||{name:r.name||'Mystery bird',shape:generic[r.info?.group]||'s',cols:r.name?['#1f5fd0','#123f98','#ecea8f','#6ea6f0']:['#8c8a7e','#6b695f','#c9c6b4','#77756a'],beak:'#0c0c0c'};
+const bonus=n=>BONUS.find(b=>key(b.name)===key(n)),lookOf=r=>canon(r.name)||bonus(r.name)||{name:r.name||'Mystery bird',shape:generic[r.info?.group]||'s',cols:r.name?['#1f5fd0','#123f98','#ecea8f','#6ea6f0']:['#8c8a7e','#6b695f','#c9c6b4','#77756a'],beak:'#0c0c0c'};
 const byNew=(a,b)=>b.date.localeCompare(a.date)||b.created-a.created;
 function species(list){const m=new Map();for(const r of [...list].sort((a,b)=>-byNew(a,b))){const k=sk(r.name);if(!k)continue;const s=m.get(k);if(s)s.rows.push(r);else m.set(k,{key:k,name:canon(r.name)?.name||r.name,rows:[r]})}return m}
 const places=l=>new Set(l.map(r=>r.place).filter(p=>HOME[p]));
@@ -124,13 +124,13 @@ const known=n=>rows.find(r=>r.info?.about&&sk(r.name)===sk(n))?.info;
 function lookup(){const n=$('name').value.trim();if(!n){$('idbox').textContent='Type a bird name first.';$('name').focus();return}const old=known(n);if(old){stop();$('idbox').textContent='';useInfo({...old,name:n});return}ask({name:n},'Finding facts…',(x,changed)=>{$('idbox').textContent=changed?'The name changed while I was looking. Tap Get facts again.':x.found&&x.name?'':'I do not know a bird by that name. You can still post it.';if(!changed&&x.found&&x.name)useInfo(x)})}
 async function take(input,scene){const f=input.files[0],d=draft;if(!f)return;stop();fail('');$('idbox').textContent='Preparing the photo…';try{const b=await shrink(f);if(draft!==d)return;if(d.up){sb.storage.from('photos').remove([d.up]);d.up=null}if(d.url)URL.revokeObjectURL(d.url);d.blob=b;$('prev').src=d.url=URL.createObjectURL(b);$('prev').hidden=false;d.scene=scene;d.looked=false;$('idbox').textContent='';kind();auto()}catch{if(draft===d)$('idbox').textContent='That photo could not be opened. Try another one.'}}
 // A photo of the bird is identified at once. A photo of a place gets facts as soon as a listed bird is chosen.
-function auto(){const d=draft;if(d.scene){if(canon($('name').value)&&key($('name').value)!==d.infoKey)lookup()}else if(d.blob&&!d.looked)identify()}
+function auto(){const d=draft;if(d.scene){if((canon($('name').value)||bonus($('name').value))&&key($('name').value)!==d.infoKey)lookup()}else if(d.blob&&!d.looked)identify()}
 $('file').onchange=()=>take($('file'),!!((draft.blob||draft.photo)&&draft.scene));$('file2').onchange=()=>take($('file2'),true);
 $('name').onchange=()=>{if(draft?.scene&&(draft.blob||draft.photo))auto()};
-$('again').onclick=identify;$('look').onclick=lookup;$('date').oninput=()=>{draft.dated=true};function suggest(){const q=key($('name').value),hit=new Map();if(q.length>1)for(const [n,b] of [...ALL.map(b=>[b.name,b]),...Object.entries(ALIASES).map(([a,n])=>[a,canon(n)])]){
+$('again').onclick=identify;$('look').onclick=lookup;$('date').oninput=()=>{draft.dated=true};function suggest(){const q=key($('name').value),hit=new Map();const sp=species(rows),extra=new Map(BONUS.map(b=>[key(b.name),b]));for(const s of sp.values())if(!BY.has(s.key)&&!extra.has(s.key))extra.set(s.key,{...lookOf(s.rows.at(-1)),name:s.name});if(q.length>1)for(const [n,b] of [...ALL.map(b=>[b.name,b]),...[...extra.values()].map(b=>[b.name,b]),...Object.entries(ALIASES).map(([a,n])=>[a,canon(n)])]){
  const w=n.split(/[\s-]+/),r=w.findIndex((_,i)=>key(w.slice(i).join('')).startsWith(q)),s=r<0?(key(n).includes(q)?9:-1):Math.min(r,1);if(b&&s>=0&&!(hit.get(b)<=s))hit.set(b,s)}
- const l=[...hit].sort((a,b)=>a[1]-b[1]).slice(0,6).map(x=>x[0]),sp=species(rows);$('sug').hidden=!l.length||l.some(b=>key(b.name)===q);
- $('sug').innerHTML=l.map(b=>`<button type="button" data-pick="${esc(b.name)}"><span style="background:${tint(b.name)}">${birdIcon(b)}</span>${esc(b.name)}${sp.has(key(b.name))?'':'<small>Still locked</small>'}</button>`).join('')}
+ const l=[...hit].sort((a,b)=>a[1]-b[1]).slice(0,6).map(x=>x[0]),none=!l.length&&q.length>2;$('sug').hidden=!(l.length||none)||l.some(b=>key(b.name)===q);
+ $('sug').innerHTML=l.map(b=>`<button type="button" data-pick="${esc(b.name)}"><span style="background:${tint(b.name)}">${birdIcon(b)}</span>${esc(b.name)}${sp.has(key(b.name))?'':`<small>${canon(b.name)?'Still locked':'Bonus bird'}</small>`}</button>`).join('')+(none?'<p style="padding:8px 10px">Not one of the 296, but you can still post it as a bonus bird.</p>':'')}
 $('name').oninput=()=>{suggest();kind();$('finfo').innerHTML=key($('name').value)===draft.infoKey?facts(draft.info):''};
 $('f').onsubmit=async e=>{e.preventDefault();if($('save').disabled)return;const d=draft,typed=$('name').value.trim(),name=canon(typed)?.name||typed,date=d.dated&&$('date').value||today();
  if(!name&&!d.blob&&!d.photo){fail('Add a photo or a bird name first.');return}const scene=!!(d.scene&&(d.blob||d.photo));if(scene&&!name){fail('Choose the bird you saw there.');$('name').focus();return}if(!HOME[$('place').value]){fail('Choose the state where you saw it.');$('place').focus();return}if(date>today()){fail('That date has not happened yet.');return}
