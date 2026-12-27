@@ -1,5 +1,5 @@
 'use strict';{
-const VERSION='4';
+const VERSION='5';
 const $=i=>document.getElementById(i),esc=s=>String(s??'').replace(/[&<>"']/g,c=>'&#'+c.charCodeAt(0)+';'),HOME=STATES;
 const JAY='<svg viewBox="0 0 370 186" role="img" aria-label="A Steller\'s jay made of simple shapes"><path d="M0 0A93 93 0 0 1 0 186Z" fill="#cb3126"/><path d="M370 0A93 93 0 0 0 370 186Z" fill="#ecc52e"/><circle cx="185" cy="93" r="92" fill="#1f5fd0"/><path d="M185 93H277A92 92 0 0 1 185 185Z" fill="#6ea6f0"/><path d="M93 93A92 92 0 0 1 277 93H185Z" fill="#0c0c0c"/><path d="M116 32 96 0H186Z" fill="#0c0c0c"/><path d="M272 62 322 88 277 104Z" fill="#0c0c0c"/><path d="M112 93H185V166A73 73 0 0 1 112 93Z" fill="#123f98"/><circle cx="234" cy="60" r="13" fill="#fff"/><circle cx="236" cy="60" r="8" fill="#0c0c0c"/></svg>';
 const HEART='<svg class="ic" viewBox="0 0 24 24" aria-hidden="true"><path d="M12 20C5 15 2.500 11.500 2.500 8.200 2.500 5.400 4.700 3.500 7.200 3.500 9.200 3.500 11 4.600 12 6.500 13 4.600 14.800 3.500 16.800 3.500 19.300 3.500 21.500 5.400 21.500 8.200 21.500 11.500 19 15 12 20Z"/></svg>',CHAT='<svg class="ic" viewBox="0 0 24 24" aria-hidden="true"><path d="M4 5h16v11H11l-5 4v-4H4Z"/></svg>';
@@ -159,10 +159,14 @@ async function pushBox(){const el=$('pbox');if(!el)return;const blocked=canPush&
 const openPost=id=>{if(rows.some(r=>r.id===id)&&!$('form').open)postPage(id)};
 if('serviceWorker' in navigator)navigator.serviceWorker.addEventListener('message',e=>{if(e.data?.post&&myId)load().then(()=>openPost(e.data.post)).catch(()=>{})});
 
+/* ---- a welcome everyone sees once per phone ---- */
+const HELLO='TWVycnkgQ2hyaXN0bWFzIEpheSEKCldoaWxlIG1ha2luZyB0aGlzIGFwcCBJIHJlYWxpemVkICJEVUggb2YgY291cnNlIHlvdSBsb3ZlIGJpcmRzLCB5b3UgYXJlIGEgSmF5IGFmdGVyIGFsbCEiCgpOb3cgeW91IGhhdmUgYSBwbGFjZSB0byBzaGFyZSBhbGwgeW91ciBiaXJkIHBob3RvcyB3aXRoIHVzIGFuZCB0b2dldGhlciB3ZSBjYW4gZmluZCB0aGVtIGFsbC4KCkxvdmUgeW91IQ==';
+function hello(){openId=null;page(`<div class="hello"><div class="jay">${JAY}</div>${atob(HELLO).split('\n\n').map((t,i)=>i?`<p>${esc(t)}</p>`:`<h2>${esc(t)}</h2>`).join('')}<button type="button" class="go" data-close>Start birding</button></div>`)}
+
 /* ---- account ---- */
-async function account(){openId=null;const me=people.get(myId);page(head('You')+`<form id="nform"><label>Your name<input id="nname" maxlength="40" value="${esc(me?.name||'')}"></label><button class="pill" style="margin-top:10px">Save name</button></form><div class="facts" id="pbox"></div>${owner?'<div class="facts"><h3>Invite family</h3><p>Send this link only to people you want in. Anyone who has it can join.</p><button class="go" id="invite">Share invite link</button><p id="ilink" class="mut" style="overflow-wrap:anywhere"></p></div>':''}<button class="pill" id="out">Sign out</button><p id="aerr" class="err" role="alert"></p>`);
+async function account(){openId=null;const me=people.get(myId);page(head('You')+`<form id="nform"><label>Your name<input id="nname" maxlength="40" value="${esc(me?.name||'')}"></label><button class="pill" style="margin-top:10px">Save name</button></form><div class="facts" id="pbox"></div><button class="pill" id="hi">Read the welcome message</button>${owner?'<div class="facts"><h3>Invite family</h3><p>Send this link only to people you want in. Anyone who has it can join.</p><button class="go" id="invite">Share invite link</button><p id="ilink" class="mut" style="overflow-wrap:anywhere"></p></div>':''}<button class="pill" id="out">Sign out</button><p id="aerr" class="err" role="alert"></p>`);
  $('nform').onsubmit=async e=>{e.preventDefault();const n=$('nname').value.trim();if(!n)return;const {error}=await sb.from('profiles').update({name:n}).eq('id',myId);if(error)$('aerr').textContent='That name did not save. Try again.';else{await load().catch(()=>{});$('detail').close();note('Name saved')}};
- pushBox();$('out').onclick=async()=>{await pushOff().catch(()=>{});sb.auth.signOut({scope:'local'})};
+ pushBox();$('hi').onclick=hello;$('out').onclick=async()=>{await pushOff().catch(()=>{});sb.auth.signOut({scope:'local'})};
  if(owner){let link='';const got=sb.rpc('invite_code').then(({data})=>{if(data&&$('ilink'))$('ilink').textContent=link=location.origin+location.pathname+'?invite='+encodeURIComponent(data)});$('invite').onclick=async()=>{if(!link){await got}if(!link){$('aerr').textContent='The link did not load. Close this and try again.';return}try{if(navigator.share)await navigator.share({title:'Steller Jay',url:link});else{await navigator.clipboard.writeText(link);note('Link copied')}}catch{}}}}
 const invite=new URLSearchParams(location.search).get('invite')||'',installed=navigator.standalone||matchMedia('(display-mode: standalone)').matches,iphone=/iPhone|iPad/.test(navigator.userAgent);
 function gate(mode,msg=''){$('main').hidden=$('birds').hidden=$('map').hidden=$('nav').hidden=true;document.querySelectorAll('dialog[open]').forEach(d=>d.close());const g=$('gate');g.hidden=false;const top=`<h1>Steller <br>Jay</h1><div class="jay">${JAY}</div>`;
@@ -176,7 +180,8 @@ async function enter(id){myId=id;loaded=false;$('gate').hidden=true;$('nav').hid
  try{await load()}catch{note('The birds could not load. Trying again.');setTimeout(()=>{if(myId===id&&!loaded)enter(id)},5000);return}
  if(myId!==id)return;if(!people.has(id)){await sb.auth.signOut({scope:'local'});gate('in','This account is not part of the family. Ask for an invite.');return}
  live?.unsubscribe();live=sb.channel('all');for(const table of ['birds','hearts','comments','profiles'])live.on('postgres_changes',{event:'*',schema:'public',table},soon);live.subscribe();
- const h=/^#post-([0-9a-f-]{36})$/.exec(location.hash);if(h){history.replaceState(null,'',location.pathname+location.search);openPost(h[1])}
+ const h=/^#post-([0-9a-f-]{36})$/.exec(location.hash);if(h)history.replaceState(null,'',location.pathname+location.search);
+ if(h)openPost(h[1]);else if(local.get('hello')!==id){local.set('hello',id);hello()}
  if(canPush&&local.get('push')===id&&Notification.permission==='granted')pushOn().catch(()=>{})}
 
 /* ---- getting around ---- */
