@@ -1,4 +1,5 @@
-// Steller Jay helper: a Supabase Edge Function named "helper". It identifies birds and sends notifications.
+// Steller Jay helper: a Supabase Edge Function named "helper". It identifies birds, sends notifications
+// and lets the app's owner reset a forgotten password.
 // Needs one secret, ANTHROPIC_API_KEY. The key stays here and never reaches anyone's phone.
 import Anthropic from "npm:@anthropic-ai/sdk@1.25.0";
 
@@ -85,14 +86,37 @@ async function push(sub: Row, keys: Row, message: string) {
   if (r.status === 404 || r.status === 410) await db("push_subs?endpoint=eq." + encodeURIComponent(sub.endpoint), "DELETE", undefined, "return=minimal");
   else if (!r.ok) console.error("push", r.status, (await r.text()).slice(0, 200));
 }
-async function notifications(req: Request, action: string, post: unknown) {
+async function signedIn(req: Request): Promise<Row | undefined> {
   const who = await fetch(SITE + "/auth/v1/user", { headers: { apikey: req.headers.get("apikey") ?? "", Authorization: req.headers.get("Authorization") ?? "" } });
   const me = who.ok ? (await who.json()).id : null;
-  const [person] = me ? await db("profiles?select=name&id=eq." + me) : [];
+  const [person] = me ? await db("profiles?select=id,name,is_owner&id=eq." + me) : [];
+  return person;
+}
+const isId = (x: unknown): x is string => typeof x === "string" && /^[0-9a-f-]{36}$/.test(x);
+
+// ---- forgotten passwords ----------------------------------------------------
+const WORDS = "robin wren heron finch eagle raven swift stork crane quail egret grebe brant pipit junco vireo veery towhee osprey falcon kestrel martin plover willet dunlin puffin merlin condor oriole thrush curlew petrel".split(" ");
+async function resetPassword(req: Request, person: unknown) {
+  const me = await signedIn(req);
+  if (!me?.is_owner) return { error: "not_owner" };
+  // The owner's own password is changed in the app, never from here.
+  const [them] = isId(person) ? await db("profiles?select=id,is_owner&id=eq." + person) : [];
+  if (!them || them.is_owner) return { error: "bad_request" };
+  const word = () => WORDS[crypto.getRandomValues(new Uint8Array(1))[0] % 32];
+  const password = [word(), word(), word(), String(10000 + crypto.getRandomValues(new Uint32Array(1))[0] % 90000)].join("-");
+  const k = adminKey();
+  const r = await fetch(SITE + "/auth/v1/admin/users/" + them.id, { method: "PUT", headers: { apikey: k, Authorization: "Bearer " + k, "Content-Type": "application/json" }, body: JSON.stringify({ password }) });
+  if (!r.ok) throw new Error("reset " + r.status);
+  return { password };
+}
+
+async function notifications(req: Request, action: string, post: unknown) {
+  const person = await signedIn(req);
   if (!person) return { error: "not_member" };
+  const me = person.id;
   const keys = await pushKeys();
   if (action === "push_key") return { key: keys.public };
-  if (typeof post !== "string" || !/^[0-9a-f-]{36}$/.test(post)) return { error: "bad_request" };
+  if (!isId(post)) return { error: "bad_request" };
   // Only the person who posted can announce it, and only once.
   const [bird] = await db("birds?id=eq." + post + "&author=eq." + me + "&notified=eq.false", "PATCH", { notified: true });
   if (!bird) return { sent: 0 };
@@ -110,8 +134,9 @@ async function notifications(req: Request, action: string, post: unknown) {
 Deno.serve(async (req: Request) => {
   if (req.method === "OPTIONS") return new Response("ok", { headers: cors });
   try {
-    const { action, post, image, name, place, date } = await req.json();
+    const { action, post, person, image, name, place, date } = await req.json();
     if (action === "push_key" || action === "notify") return reply(await notifications(req, action, post));
+    if (action === "reset_password") return reply(await resetPassword(req, person));
     const photo = typeof image === "string" && image.length > 0;
     if (photo ? image.length > 6_000_000 || !/^[A-Za-z0-9+/=]+$/.test(image) : typeof name !== "string" || !name.trim()) return reply({ error: "bad_request" });
 
