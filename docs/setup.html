@@ -1,0 +1,9 @@
+<!DOCTYPE html><html lang="en"><head><meta charset="utf-8"><title>Steller Jay setup</title><meta name="viewport" content="width=device-width,initial-scale=1"><meta name="robots" content="noindex"><link rel="stylesheet" href="app.css?v=1"></head>
+<body><div id="app"><div class="in"><h1>Setup</h1><p>Tap a button to copy, then paste it into Supabase.</p>
+<button class="go" data-f="1-database.sql" disabled>Copy the database setup</button><p class="mut" role="status">Loading…</p>
+<button class="go" data-f="2-helper-function.ts" disabled>Copy the helper function</button><p class="mut" role="status">Loading…</p></div></div>
+<script>
+document.querySelectorAll('[data-f]').forEach(async b=>{const p=b.nextElementSibling;let t='';
+ try{const r=await fetch('https://raw.githubusercontent.com/maxinermurray/steller-jay/main/setup/'+b.dataset.f);if(!r.ok)throw 0;t=await r.text();b.disabled=false;p.textContent='Ready'}catch{p.textContent='This did not load. Refresh the page.'}
+ b.onclick=async()=>{try{await navigator.clipboard.writeText(t);p.textContent='Copied. The first line starts with: '+t.slice(0,24)}catch{p.textContent='The copy did not work. Try again.'}}});
+</script></body></html>
