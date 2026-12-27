@@ -1,0 +1,35 @@
+<!DOCTYPE html><html lang="en"><head><meta charset="utf-8"><title>Steller Jay</title>
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<meta name="robots" content="noindex"><meta name="theme-color" content="#d6d4c3">
+<meta name="apple-mobile-web-app-capable" content="yes"><meta name="mobile-web-app-capable" content="yes"><meta name="apple-mobile-web-app-title" content="Steller Jay"><meta name="apple-mobile-web-app-status-bar-style" content="default">
+<link rel="apple-touch-icon" href="icon-180.png"><link rel="icon" href="icon-192.png"><link rel="manifest" href="manifest.webmanifest">
+<link rel="stylesheet" href="app.css?v=1"></head><body><div id="app">
+<section id="gate" hidden></section>
+<main id="main" hidden>
+<section id="home"><div class="top"><h1>Steller <br>Jay</h1><button id="me" class="av" aria-label="Your account"></button></div><div class="jay"></div>
+<div class="count"><small>Birds unlocked together</small><div class="num" id="num"></div></div><button class="cta" id="cta"></button></section>
+<section id="feed"><div class="hd"><h2>Feed</h2><button id="chip" class="chip" hidden></button></div><div id="posts"></div></section>
+</main>
+<section id="birds" class="page" hidden><div class="hd"><h2>Birds</h2></div><div class="seg" id="seg"><button data-tab="birds">Collection</button><button data-tab="badges">Badges</button></div>
+<div id="find"><label class="sr" for="q">Search birds</label><input id="q" type="search" placeholder="Search birds" autocomplete="off"><label class="sr" for="show">Show</label><select id="show"><option value="">All</option><option value="got">Unlocked</option><option value="not">Locked</option></select></div><div id="grid"></div><div id="badges"></div></section>
+<section id="map" class="page" hidden></section>
+<p id="note" role="status" hidden></p>
+<nav id="nav" aria-label="Main" hidden><button data-to="home"><svg viewBox="0 0 24 24"><path d="M4 11 12 4l8 7v9H4Z"/></svg>Home</button><button data-to="feed"><svg viewBox="0 0 24 24"><path d="M4 3h16v12H4ZM4 20h16"/></svg>Feed</button><button class="p" data-add aria-label="Post a bird"><svg viewBox="0 0 24 24"><path d="M12 4v16M4 12h16"/></svg></button><button data-to="birds"><svg viewBox="0 0 24 24"><path d="M4 4h6v6H4zM14 4h6v6h-6zM4 14h6v6H4zM14 14h6v6h-6z"/></svg>Birds</button><button data-to="map"><svg viewBox="0 0 24 24"><path d="M3 6l6-2 6 2 6-2v14l-6 2-6-2-6 2zM9 4v14M15 6v14"/></svg>Map</button></nav></div>
+
+<dialog id="form" aria-labelledby="ft"><form class="in" id="f" novalidate>
+<div class="hd"><h2 id="ft">Post a bird</h2><button type="button" class="pill" data-close>Cancel</button></div>
+<div class="wrap"><img id="prev" class="photo" alt="Your chosen photo" hidden><span id="pst" class="st" hidden></span></div>
+<label class="drop"><span id="dl">Photo of the bird</span><input id="file" type="file" accept="image/*"></label>
+<label class="drop sage" id="drop2"><span>Photo of the place you saw it</span><input id="file2" type="file" accept="image/*"></label>
+<div id="kind" role="group" aria-labelledby="kl" hidden><b id="kl">What is in the photo?</b><div class="seg"><button type="button" data-kind="bird">The bird</button><button type="button" data-kind="place">The place</button></div></div>
+<div id="idbox" role="status"></div>
+<button type="button" class="pill" id="again" style="justify-self:start" hidden>Identify again</button>
+<label><span id="nl">Bird</span><input id="name" maxlength="100" autocomplete="off" autocorrect="off" spellcheck="false" placeholder="Start typing, or leave blank"></label><div id="sug" role="group" aria-label="Suggested birds" hidden></div>
+<div class="row"><button type="button" class="pill" id="look">Get facts for this name</button></div>
+<div id="finfo"></div>
+<label>Say something (optional)<textarea id="cap" rows="3" maxlength="2000"></textarea></label>
+<label>State<select id="place"></select></label><label>Date seen<input id="date" type="date"></label>
+<p id="ferr" class="err" role="alert" hidden></p><button class="go" id="save" type="submit">Post bird</button></form></dialog>
+<dialog id="detail" aria-label="Details"><div class="in" id="dbody"></div></dialog>
+<dialog id="win" aria-labelledby="wt"><div class="in" id="wbody"></div></dialog>
+<script src="config.js?v=1"></script><script src="supabase.js"></script><script src="birds.js?v=1"></script><script src="states.js"></script><script src="app.js?v=1"></script></body></html>
