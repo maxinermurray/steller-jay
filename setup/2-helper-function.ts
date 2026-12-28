@@ -110,6 +110,28 @@ async function resetPassword(req: Request, person: unknown) {
   return { password };
 }
 
+// Tells the person who posted about a new comment (id is the comment) or a like (id is the post), once each.
+async function reaction(person: Row, keys: Row, action: string, id: string) {
+  let post = id, text = "";
+  if (action === "notify_comment") {
+    const [c] = await db("comments?id=eq." + id + "&author=eq." + person.id + "&notified=eq.false", "PATCH", { notified: true });
+    if (!c) return { sent: 0 };
+    post = c.post; text = c.text;
+  }
+  const [bird] = await db("birds?select=id,name,author&id=eq." + post);
+  if (!bird || bird.author === person.id) return { sent: 0 };
+  if (action === "notify_heart") {
+    const [heart] = await db("hearts?select=post&post=eq." + post + "&author=eq." + person.id);
+    if (!heart) return { sent: 0 };
+    const [first] = await db("heart_notices", "POST", { post, author: person.id }, "resolution=ignore-duplicates,return=representation");
+    if (!first) return { sent: 0 };
+  }
+  const subs = await db("push_subs?select=*&author=eq." + bird.author), what = bird.name || "mystery bird";
+  const message = JSON.stringify({ title: person.name + (text ? " commented on your " : " liked your ") + what, body: text.slice(0, 140), post, tag: text ? id : post + person.id });
+  await Promise.allSettled(subs.map((s) => push(s, keys, message)));
+  return { sent: subs.length };
+}
+
 async function notifications(req: Request, action: string, post: unknown) {
   const person = await signedIn(req);
   if (!person) return { error: "not_member" };
@@ -117,6 +139,7 @@ async function notifications(req: Request, action: string, post: unknown) {
   const keys = await pushKeys();
   if (action === "push_key") return { key: keys.public };
   if (!isId(post)) return { error: "bad_request" };
+  if (action !== "notify") return await reaction(person, keys, action, post);
   // Only the person who posted can announce it, and only once.
   const [bird] = await db("birds?id=eq." + post + "&author=eq." + me + "&notified=eq.false", "PATCH", { notified: true });
   if (!bird) return { sent: 0 };
@@ -135,7 +158,7 @@ Deno.serve(async (req: Request) => {
   if (req.method === "OPTIONS") return new Response("ok", { headers: cors });
   try {
     const { action, post, person, image, name, place, date } = await req.json();
-    if (action === "push_key" || action === "notify") return reply(await notifications(req, action, post));
+    if (["push_key", "notify", "notify_comment", "notify_heart"].includes(action)) return reply(await notifications(req, action, post));
     if (action === "reset_password") return reply(await resetPassword(req, person));
     const photo = typeof image === "string" && image.length > 0;
     if (photo ? image.length > 6_000_000 || !/^[A-Za-z0-9+/=]+$/.test(image) : typeof name !== "string" || !name.trim()) return reply({ error: "bad_request" });
