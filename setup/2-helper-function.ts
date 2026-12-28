@@ -112,11 +112,12 @@ async function resetPassword(req: Request, person: unknown) {
 
 // Tells the person who posted about a new comment (id is the comment) or a like (id is the post), once each.
 async function reaction(person: Row, keys: Row, action: string, id: string) {
+  const comment = action === "notify_comment";
   let post = id, text = "";
-  if (action === "notify_comment") {
+  if (comment) {
     const [c] = await db("comments?id=eq." + id + "&author=eq." + person.id + "&notified=eq.false", "PATCH", { notified: true });
     if (!c) return { sent: 0 };
-    post = c.post; text = c.text;
+    post = c.post; text = c.text || "Sent a GIF";
   }
   const [bird] = await db("birds?select=id,name,author&id=eq." + post);
   if (!bird || bird.author === person.id) return { sent: 0 };
@@ -127,7 +128,7 @@ async function reaction(person: Row, keys: Row, action: string, id: string) {
     if (!first) return { sent: 0 };
   }
   const subs = await db("push_subs?select=*&author=eq." + bird.author), what = bird.name || "mystery bird";
-  const message = JSON.stringify({ title: person.name + (text ? " commented on your " : " liked your ") + what, body: text.slice(0, 140), post, tag: text ? id : post + person.id });
+  const message = JSON.stringify({ title: person.name + (comment ? " commented on your " : " liked your ") + what, body: text.slice(0, 140), post, tag: comment ? id : post + person.id });
   await Promise.allSettled(subs.map((s) => push(s, keys, message)));
   return { sent: subs.length };
 }
